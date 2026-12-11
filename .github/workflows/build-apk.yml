@@ -48,12 +48,20 @@ jobs:
           if [ -z "$KS" ] || [ -z "$PW" ]; then
             echo "::error::Missing secrets SIGNING_KEYSTORE_BASE64 / SIGNING_PASSWORD (Settings > Secrets and variables > Actions)"; exit 1
           fi
-          echo "$KS" | base64 -d > app/signing.keystore
+          # tolerate spaces / line breaks picked up while copying
+          PW_CLEAN=$(printf '%s' "$PW" | tr -d '[:space:]')
+          echo "::add-mask::$PW_CLEAN"
+          if ! printf '%s' "$KS" | tr -d '[:space:]' | base64 -d > app/signing.keystore 2>/dev/null; then
+            echo "::error::SIGNING_KEYSTORE_BASE64 is not valid - paste the whole long line again"; exit 1
+          fi
+          if ! keytool -list -keystore app/signing.keystore -storepass "$PW_CLEAN" >/dev/null 2>&1; then
+            echo "::error::SIGNING_PASSWORD does not match the key file. Paste only the 24 password characters, without the word before it."; exit 1
+          fi
+          echo "SIGNING_PASSWORD=$PW_CLEAN" >> "$GITHUB_ENV"
+          echo "signing key OK"
 
       - name: Build
         working-directory: ${{ steps.proj.outputs.dir }}
-        env:
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
