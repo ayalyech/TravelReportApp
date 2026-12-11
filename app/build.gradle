@@ -10,18 +10,26 @@ android {
         versionCode 2
         versionName '1.1'
     }
-    // fixed signing key so every new APK installs over the previous one (keeps the user's data)
+    // Fixed signing key so every new APK installs over the previous one (keeps the user's data).
+    // app/ci.keystore is created by the GitHub workflow from the repository secrets and exists only during the build
+    def ksFile = file('ci.keystore')
+    def useShared = ksFile.exists()
     signingConfigs {
-        shared {
-            storeFile file('signing.keystore')
-            storePassword 'travelreport'
-            keyAlias 'travelreport'
-            keyPassword 'travelreport'
+        if (useShared) {
+            shared {
+                storeFile ksFile
+                storePassword 'android'
+                keyAlias 'travelreport'
+                keyPassword 'android'
+            }
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.shared }
-        release { minifyEnabled false; signingConfig signingConfigs.shared }
+        debug { if (useShared) signingConfig signingConfigs.shared }
+        release {
+            minifyEnabled false
+            if (useShared) signingConfig signingConfigs.shared
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
