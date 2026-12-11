@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'il.travelreport.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'il.travelreport.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName '1.1'
+    }
+    // fixed signing key so every new APK installs over the previous one (keeps the user's data)
+    signingConfigs {
+        shared {
+            storeFile file('signing.keystore')
+            storePassword 'travelreport'
+            keyAlias 'travelreport'
+            keyPassword 'travelreport'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.shared }
+        release { minifyEnabled false; signingConfig signingConfigs.shared }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
