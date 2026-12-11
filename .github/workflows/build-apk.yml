@@ -45,19 +45,24 @@ jobs:
           KS: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           PW: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          if [ -z "$KS" ] || [ -z "$PW" ]; then
-            echo "::error::Missing secrets SIGNING_KEYSTORE_BASE64 / SIGNING_PASSWORD (Settings > Secrets and variables > Actions)"; exit 1
-          fi
-          # tolerate spaces / line breaks picked up while copying
+          rm -f app/signing.keystore app/ci.keystore
+          if [ -z "$KS" ]; then echo "::error::Secret SIGNING_KEYSTORE_BASE64 is missing (Settings > Secrets and variables > Actions)"; exit 1; fi
+          if [ -z "$PW" ]; then echo "::error::Secret SIGNING_PASSWORD is missing (Settings > Secrets and variables > Actions)"; exit 1; fi
           PW_CLEAN=$(printf '%s' "$PW" | tr -d '[:space:]')
           echo "::add-mask::$PW_CLEAN"
-          if ! printf '%s' "$KS" | tr -d '[:space:]' | base64 -d > app/signing.keystore 2>/dev/null; then
-            echo "::error::SIGNING_KEYSTORE_BASE64 is not valid - paste the whole long line again"; exit 1
+          echo "password length after cleanup: ${#PW_CLEAN} (expected 24)"
+          if ! printf '%s' "$KS" | tr -d '[:space:]' | base64 -d > /tmp/upload.keystore 2>/dev/null; then
+            echo "::error::SIGNING_KEYSTORE_BASE64 is not valid base64 - paste the whole content of SIGNING_KEYSTORE_BASE64.txt again"; exit 1
           fi
-          if ! keytool -list -keystore app/signing.keystore -storepass "$PW_CLEAN" >/dev/null 2>&1; then
-            echo "::error::SIGNING_PASSWORD does not match the key file. Paste only the 24 password characters, without the word before it."; exit 1
+          echo "key file size: $(wc -c < /tmp/upload.keystore) bytes (expected 2600-2800)"
+          # open the real key with the secret password and copy it into a build-only keystore
+          if ! keytool -importkeystore -noprompt \
+                -srckeystore /tmp/upload.keystore -srcstoretype PKCS12 -srcstorepass "$PW_CLEAN" -srcalias travelreport -srckeypass "$PW_CLEAN" \
+                -destkeystore app/ci.keystore -deststoretype PKCS12 -deststorepass android -destkeypass android -destalias travelreport; then
+            echo "::error::SIGNING_PASSWORD does not open the key in SIGNING_KEYSTORE_BASE64. Paste both secrets again, each from the file with the same name."; exit 1
           fi
-          echo "SIGNING_PASSWORD=$PW_CLEAN" >> "$GITHUB_ENV"
+          rm -f /tmp/upload.keystore
+          keytool -list -keystore app/ci.keystore -storepass android | grep -i travelreport
           echo "signing key OK"
 
       - name: Build
